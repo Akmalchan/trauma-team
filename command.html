@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8 Minutes · Command</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--line:#e3e6eb;--ink:#0e1116;--mute:#6b7280;--red:#e5484d;--amber:#f5a524;--green:#2bb673;--blue:#2563eb}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.app{display:grid;grid-template-rows:56px 1fr 158px;height:100vh;gap:10px;padding:10px}
+/* top bar */
+.bar{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.brand{font-weight:800;letter-spacing:-.3px;font-size:18px;display:flex;align-items:center;gap:8px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}70%{box-shadow:0 0 0 10px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+.brand small{font-weight:600;color:var(--mute);font-size:11px;letter-spacing:1.5px;text-transform:uppercase}
+.sep{width:1px;height:28px;background:var(--line)}
+.ctl{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.days button{border:1px solid var(--line);background:#fff;font:600 12px Inter;padding:6px 8px;border-radius:7px;cursor:pointer;color:var(--ink)}
+.days button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+input[type=range]{width:220px;accent-color:var(--ink)}
+.hourlbl{font:700 15px "JetBrains Mono";color:var(--ink);min-width:62px}
+.fleet{font:700 15px "JetBrains Mono";width:54px;padding:5px 6px;border:1px solid var(--line);border-radius:7px}
+.grow{flex:1}
+.risk{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:10px;border:1px solid var(--line)}
+.risk .v{font:800 26px "JetBrains Mono";letter-spacing:-1px}
+.risk .l{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute);line-height:1.3}
+.clock{font:600 13px "JetBrains Mono";color:var(--mute)}
+/* main */
+.main{display:grid;grid-template-columns:1fr 400px;gap:10px;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:0;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--mute)}
+.ph .q{margin-left:auto;font:600 10px "JetBrains Mono";color:var(--blue);cursor:pointer;letter-spacing:0;text-transform:none}
+.mapwrap{position:relative;flex:1;border-radius:0 0 12px 12px;overflow:hidden}
+#map{position:absolute;inset:0}
+.legend{position:absolute;left:12px;bottom:12px;z-index:500;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11px;color:var(--mute)}
+.legend .g{height:8px;width:160px;border-radius:4px;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));margin:5px 0 3px}
+.stats{position:absolute;right:12px;top:12px;z-index:500;display:flex;gap:8px}
+.stat{background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:118px}
+.stat .v{font:800 22px "JetBrains Mono";letter-spacing:-.5px}
+.stat .l{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+.side{display:grid;grid-template-rows:1fr auto auto;gap:10px;min-height:0}
+.list{overflow:auto;padding:6px 10px}
+.row{display:grid;grid-template-columns:30px 1fr 74px 64px;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px dashed var(--line);font-size:13px}
+.row:last-child{border-bottom:0}
+.chip{font:700 11px "JetBrains Mono";background:#f1f3f6;border-radius:6px;padding:3px 0;text-align:center}
+.units{display:flex;gap:3px;flex-wrap:wrap}
+.unit{width:9px;height:16px;border-radius:2px;background:var(--ink)}
+.unit.add{background:var(--blue)}
+.p90{font:700 13px "JetBrains Mono";text-align:right}
+.moves{padding:10px 14px;display:flex;flex-direction:column;gap:6px}
+.move{display:flex;align-items:center;gap:8px;font-size:13px}
+.move .t{font:700 12px "JetBrains Mono";color:#fff;background:var(--blue);border-radius:6px;padding:2px 6px}
+.brief{padding:12px 14px;font-size:13px;line-height:1.5}
+.btn{border:0;border-radius:9px;background:var(--ink);color:#fff;font:600 13px Inter;padding:9px 12px;cursor:pointer}
+.btn.ghost{background:#f1f3f6;color:var(--ink)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font:600 10px "JetBrains Mono";background:#f1f3f6;border-radius:5px;padding:2px 6px;color:var(--mute)}
+/* bottom */
+.bottom{display:grid;grid-template-columns:1fr 470px 300px;gap:10px;min-height:0}
+.heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;padding:8px 12px;align-items:center}
+.heat .d{font:600 10px "JetBrains Mono";color:var(--mute)}
+.heat .c{height:11px;border-radius:2px;cursor:pointer}
+.heat .c.sel{outline:2px solid var(--ink);outline-offset:1px}
+.heat .h{font:600 9px "JetBrains Mono";color:var(--mute);text-align:center}
+.proof{padding:10px 14px;display:flex;gap:14px;align-items:center}
+.surp{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 14px;font-size:12px}
+.surp h4{margin:2px 0 4px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+.sr{display:flex;justify-content:space-between;gap:6px;padding:1px 0}
+.sr b{font-family:'JetBrains Mono'}
+.proof .v{font:800 30px "JetBrains Mono";letter-spacing:-1px}
+.proof .l{font-size:11px;color:var(--mute);line-height:1.35}
+.drawer{position:fixed;right:10px;bottom:10px;width:560px;max-height:46vh;overflow:auto;background:#0e1116;color:#d6dbe3;font:12px/1.5 "JetBrains Mono";border-radius:12px;padding:14px;display:none;z-index:1000;white-space:pre-wrap}
+.drawer b{color:#fff}
+.mockflag{font:600 10px "JetBrains Mono";color:var(--amber);margin-left:6px}
+.leaflet-container{background:#eef0f3}
+.uicon{display:flex;gap:2px;align-items:flex-end;justify-content:center}
+.uicon i{display:block;width:7px;height:13px;border-radius:2px;background:var(--ink);border:1px solid #fff}
+.dlabel{font:700 11px Inter;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+</style></head><body>
+<div class="app">
+  <div class="bar">
+    <div class="brand"><span class="dot"></span>8 Minutes <small>Command</small></div>
+    <div class="sep"></div>
+    <div class="ctl days" id="days"></div>
+    <div class="sep"></div>
+    <div class="ctl">Hour <input type="range" id="hour" min="0" max="23" value="18"><span class="hourlbl" id="hourLbl"></span></div>
+    <div class="sep"></div>
+    <div class="ctl">Fleet <input class="fleet" id="fleet" type="number" value="20" min="8" max="40"></div>
+    <div class="grow"></div>
+    <div class="risk" id="riskBox"><div><div class="l">Run-out risk</div><div class="l" id="riskSub">vs history</div></div><div class="v" id="risk">--</div></div>
+    <div class="clock" id="clock"></div>
+  </div>
+
+  <div class="main">
+    <div class="panel">
+      <div class="ph">Live board · San Francisco · supervisor districts<span class="mockflag" id="mock"></span><span class="q" onclick="showQ('overview')">show Elastic query</span></div>
+      <div class="mapwrap">
+        <div id="map"></div>
+        <div class="stats">
+          <div class="stat"><div class="l">Expected calls / hr</div><div class="v" id="sCalls">--</div></div>
+          <div class="stat"><div class="l">Ambulances busy</div><div class="v" id="sBusy">--</div></div>
+          <div class="stat"><div class="l">Worst 1 in 10</div><div class="v" id="sP90">--</div></div>
+        </div>
+        <div class="legend">Worst 1-in-10 ambulance wait<div class="g"></div><span class="mono">8 min</span><span class="mono" style="float:right">18+ min</span><br>bars = ambulances to keep there</div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="panel" style="min-height:0">
+        <div class="ph">Shift plan · where to keep ambulances<span class="q" onclick="showQ('plan')">show Elastic query</span></div>
+        <div class="list" id="plan"></div>
+      </div>
+      <div class="panel">
+        <div class="ph">Moves this shift</div>
+        <div class="moves" id="moves"></div>
+      </div>
+      <div class="panel">
+        <div class="ph">Shift briefing · Mistral Large 4 + Voxtral</div>
+        <div class="brief"><div id="briefTxt" style="color:var(--mute)">Generate a 20-second briefing for the supervisor from tonight's numbers.</div>
+          <div style="display:flex;gap:6px;margin-top:10px"><button class="btn" onclick="brief('en')">Brief me</button><button class="btn ghost" onclick="brief('es')">En español</button></div>
+          <div class="tags" id="briefTags"></div><audio id="aud"></audio></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="panel">
+      <div class="ph">Run-out risk by day and hour · click to jump<span class="q" onclick="showQ('week')">show Elastic query</span></div>
+      <div class="heat" id="heat"></div>
+    </div>
+    <div class="panel">
+      <div class="ph">Surprise · normal day = <span class="mono" id="avgDay">--</span> urgent calls<span class="q" onclick="showQ('surprises')">show Elastic query</span></div>
+      <div class="surp" id="surp"></div>
+    </div>
+    <div class="panel">
+      <div class="ph">Proof · 2024 → 2025<span class="q" onclick="showQ('backtest')">show Elastic query</span></div>
+      <div class="proof" id="proof"></div>
+    </div>
+  </div>
+</div>
+<div class="drawer" id="drawer" onclick="this.style.display='none'"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const D={1:['Richmond',37.778,-122.488],2:['Marina / Pac Heights',37.797,-122.437],3:['North Beach / Chinatown',37.797,-122.408],4:['Sunset',37.750,-122.495],5:['Western Addition / Haight',37.776,-122.437],6:['SoMa / Tenderloin',37.780,-122.405],7:['West of Twin Peaks',37.735,-122.465],8:['Castro / Noe',37.752,-122.437],9:['Mission / Bernal',37.750,-122.413],10:['Bayview / Potrero',37.735,-122.390],11:['Excelsior / OMI',37.722,-122.440]};
+const state={day:0,hour:18,fleet:20,queries:{},mock:false};
+const $=id=>document.getElementById(id);
+const fmtH=h=>String(h).padStart(2,'0')+':00';
+const col=v=>{const p=Math.max(0,Math.min(1,(v-8)/10));const a=[43,182,115],b=[245,165,36],c=[229,72,77];const [x,y,t]=p<.5?[a,b,p*2]:[b,c,(p-.5)*2];return `rgb(${x.map((k,i)=>Math.round(k+(y[i]-k)*t))})`};
+
+// ---------- mock data (used only until the backend routes answer) ----------
+function mockOverview(day,hour){const peak=Math.exp(-((hour-17)**2)/40)+.35;const wk=day>=5?.85:1;
+  const base={1:.9,2:.7,3:1.1,4:.8,5:1.3,6:3.2,7:.5,8:.7,9:1.9,10:1.4,11:.9};const p90={1:15.8,2:12.9,3:12.6,4:16.9,5:12.4,6:11.8,7:16.2,8:13.1,9:12.0,10:16.4,11:17.2};
+  const districts=Object.keys(D).map(k=>({district:k,expected_calls:+(base[k]*peak*wk).toFixed(2),p90_min:p90[k],slow_share:+((p90[k]-8)/30).toFixed(2)}));
+  const exp=districts.reduce((a,d)=>a+d.expected_calls,0);
+  return {districts,citywide:{expected_calls:+exp.toFixed(1),p90_min:14.9},crunch:{risk_pct:Math.round(Math.max(2,Math.min(48,(peak-.35)*44*wk))),typical_busy:Math.round(14+12*peak),p95_busy:31}}}
+function mockWeek(){const g=[];for(let d=0;d<7;d++)for(let h=0;h<24;h++)g.push({weekday:DAYS[d],hour:h,crunch_risk_pct:mockOverview(d,h).crunch.risk_pct});return {grid:g}}
+function allocate(ov,fleet){const w=ov.districts.map(d=>d.expected_calls*(1+d.slow_share));const tot=w.reduce((a,b)=>a+b,0);
+  const raw=w.map(x=>Math.max(1,x/tot*fleet));let n=raw.map(Math.floor);let left=fleet-n.reduce((a,b)=>a+b,0);
+  raw.map((x,i)=>[x-Math.floor(x),i]).sort((a,b)=>b[0]-a[0]).forEach(([_,i])=>{if(left>0){n[i]++;left--}});
+  const out={};ov.districts.forEach((d,i)=>out[d.district]=n[i]);return out}
+function mockPlan(day,hf,ht,fleet){const hours=[];for(let h=hf;h<=ht;h++)hours.push({hour:h,allocation:allocate(mockOverview(day,h),fleet)});
+  const moves=[];for(let i=1;i<hours.length;i++){const a=hours[i-1].allocation,b=hours[i].allocation;const give=[],take=[];
+   Object.keys(a).forEach(k=>{const d=b[k]-a[k];if(d<0)give.push([k,-d]);if(d>0)take.push([k,d])});
+   while(give.length&&take.length){const g=give[0],t=take[0];const m=Math.min(g[1],t[1]);moves.push({at_hour:hours[i].hour,from_district:g[0],to_district:t[0],n:m});g[1]-=m;t[1]-=m;if(!g[1])give.shift();if(!t[1])take.shift()}}
+  return {hours,moves}}
+const mockBacktest={headline:{calls_accuracy_pct:88,crunch_hit_pct:71},note:'mock'};
+
+function normOv(o){if(!o||!o.districts||o.districts[0].p90_min!==undefined)return o;
+  const ds=o.districts.map(d=>({district:String(d.district),name:d.name,expected_calls:d.expected_calls_per_hour,p90_min:d.worst_1_in_10_min,slow_share:d.slow_share,calls_in_history:d.calls_in_history,rec:d.recommended_ambulances}));
+  const tot=ds.reduce((a,d)=>a+(d.calls_in_history||0),0)||1;
+  return {districts:ds,citywide:{expected_calls:o.citywide_expected_calls_per_hour,p90_min:+(ds.reduce((a,d)=>a+d.p90_min*(d.calls_in_history||0),0)/tot).toFixed(1)},
+    crunch:{risk_pct:o.crunch.crunch_risk_pct,typical_busy:Math.round(o.crunch.typical_busy),threshold:o.crunch.threshold_busy_ambulances},queries:o.queries}}
+function normPlan(p){if(!p||!p.hours||!Array.isArray(p.hours[0].allocation))return p;
+  return {...p,hours:p.hours.map(h=>{const a={};h.allocation.forEach(x=>a[String(x.district)]=x.ambulances);return {hour:h.hour,allocation:a}}),
+    moves:p.moves.map(m=>({...m,from_district:String(m.from_district),to_district:String(m.to_district)}))}}
+async function get(url,fallback){try{const r=await fetch(url);if(!r.ok)throw 0;const j=await r.json();return j}catch(e){state.mock=true;return fallback()}}
+
+// ---------- map ----------
+const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([37.757,-122.445],12.6);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,opacity:.8}).addTo(map);
+const layer=L.layerGroup().addTo(map), moveLayer=L.layerGroup().addTo(map);
+let geo=null;
+fetch('/api/command/districts.geojson').then(r=>r.ok?r.json():null).then(g=>{if(!g)return;geo=g;
+  L.geoJSON(g).eachLayer(l=>{const k=String(l.feature.properties.district);const c=l.getBounds().getCenter();const nm=(l.feature.properties.name||'').replace(/^D\d+ · /,'');D[k]=[nm||(D[k]||[''])[0],c.lat,c.lng]});render()}).catch(()=>{});
+
+function drawMap(ov,alloc){layer.clearLayers();
+  const byD={};ov.districts.forEach(d=>byD[d.district]=d);
+  if(geo){L.geoJSON(geo,{style:f=>{const d=byD[String(f.properties.district)];return{color:'#fff',weight:2,fillColor:d?col(d.p90_min):'#ddd',fillOpacity:.55}}}).addTo(layer)}
+  ov.districts.forEach(d=>{const [name,lat,lon]=D[d.district]||['',0,0];
+    if(!geo)L.circle([lat,lon],{radius:500+d.expected_calls*420,color:col(d.p90_min),weight:1.5,fillColor:col(d.p90_min),fillOpacity:.32}).addTo(layer);
+    const n=alloc[d.district]||0;
+    L.marker([lat,lon],{icon:L.divIcon({className:'',iconSize:[110,40],iconAnchor:[55,20],html:`<div style="text-align:center"><div class="uicon">${'<i></i>'.repeat(n)}</div><div class="dlabel">D${d.district} · ${d.p90_min} min</div></div>`})}).addTo(layer)})}
+
+function drawMoves(moves){moveLayer.clearLayers();
+  moves.slice(0,6).forEach((m,i)=>{const a=D[m.from_district],b=D[m.to_district];if(!a||!b)return;
+    const line=L.polyline([[a[1],a[2]],[b[1],b[2]]],{color:'#2563eb',weight:3,dashArray:'6 8',opacity:.9}).addTo(moveLayer);
+    const dot=L.circleMarker([a[1],a[2]],{radius:6,color:'#fff',weight:2,fillColor:'#2563eb',fillOpacity:1}).addTo(moveLayer);
+    let t=i*.25;(function step(){t=(t+.006)%1;dot.setLatLng([a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);if(moveLayer.hasLayer(dot))requestAnimationFrame(step)})()})}
+
+// ---------- render ----------
+async function render(){
+  const day=DAYS[state.day],h=state.hour,hf=Math.max(0,h-2),ht=Math.min(23,h+2);
+  $('hourLbl').textContent=fmtH(h);
+  const ov=normOv(await get(`/api/command/overview?weekday=${day}&hour=${h}&fleet=${state.fleet}`,()=>mockOverview(state.day,h)));
+  const pl=normPlan(await get(`/api/command/plan?weekday=${day}&hour_from=${hf}&hour_to=${ht}&fleet=${state.fleet}`,()=>mockPlan(state.day,hf,ht,state.fleet)));
+  state.queries.overview=ov.queries;state.queries.plan=pl.queries;state.ov=ov;state.pl=pl;
+  const cur=(pl.hours.find(x=>x.hour===h)||pl.hours[0]).allocation;
+  const prev=(pl.hours.find(x=>x.hour===h-1)||{allocation:cur}).allocation;
+  drawMap(ov,cur);drawMoves(pl.moves);
+  $('sCalls').textContent=ov.citywide.expected_calls;
+  $('sBusy').textContent=ov.crunch.typical_busy;
+  $('sP90').textContent=(ov.citywide.p90_min||'--')+'m';
+  const r=ov.crunch.risk_pct;$('risk').textContent=r+'%';$('risk').style.color=r>=30?'var(--red)':r>=15?'var(--amber)':'var(--green)';
+  $('riskBox').style.borderColor=r>=30?'var(--red)':'var(--line)';$('riskSub').textContent=`${day} ${fmtH(h)}`;
+  $('plan').innerHTML=ov.districts.slice().sort((a,b)=>(cur[b.district]||0)-(cur[a.district]||0)).map(d=>{const n=cur[d.district]||0,dn=n-(prev[d.district]||n);
+    return `<div class="row"><div class="chip">D${d.district}</div><div>${D[d.district][0]}<div style="font-size:11px;color:var(--mute)">${d.expected_calls} calls/hr expected</div></div>
+    <div class="units">${'<span class="unit"></span>'.repeat(Math.max(0,n-Math.max(0,dn)))}${'<span class="unit add"></span>'.repeat(Math.max(0,dn))}</div>
+    <div class="p90" style="color:${col(d.p90_min)}">${d.p90_min}m</div></div>`}).join('');
+  $('moves').innerHTML=pl.moves.length?pl.moves.slice(0,5).map(m=>`<div class="move"><span class="t">${fmtH(m.at_hour)}</span>Move ${m.n} from <b>D${m.from_district}</b> ${D[m.from_district][0]} → <b>D${m.to_district}</b> ${D[m.to_district][0]}</div>`).join(''):'<div style="color:var(--mute);font-size:13px">No moves needed in this window.</div>';
+  $('mock').textContent=state.mock?'· demo data until backend is live':'';
+  drawHeat();
+}
+async function drawHeat(){const w=state.week||(state.week=await get('/api/command/week',mockWeek));state.queries.week=w.queries;
+  const g={};w.grid.forEach(c=>g[c.weekday+c.hour]=c.crunch_risk_pct);
+  let html='<div></div>'+[...Array(24).keys()].map(h=>`<div class="h">${h%3?'':h}</div>`).join('');
+  DAYS.forEach((d,i)=>{html+=`<div class="d">${d}</div>`+[...Array(24).keys()].map(h=>{const v=g[d+h]||0;const p=Math.min(1,v/32);
+    return `<div class="c ${i===state.day&&h===state.hour?'sel':''}" title="${d} ${fmtH(h)} · ${v}%" style="background:rgba(229,72,77,${.07+p*.9})" onclick="jump(${i},${h})"></div>`}).join('')});
+  $('heat').innerHTML=html}
+async function proof(){const b=await get('/api/command/backtest',()=>mockBacktest);state.queries.backtest=b.queries;const h=b.headline||{calls_accuracy_pct:b.citywide_weekday_hour_accuracy_pct,crunch_hit_pct:b.crunch_check&&b.crunch_check.pct_2025_slots_in_crunch_when_flagged,base:b.crunch_check&&b.crunch_check.pct_2025_slots_in_crunch_when_not_flagged};
+  $('proof').innerHTML=`<div><div class="v">${h.calls_accuracy_pct??'--'}%</div><div class="l">citywide call volume<br>predicted, by day + hour</div></div>
+  <div><div class="v" style="color:var(--red)">${h.crunch_hit_pct??'--'}%</div><div class="l">of flagged hours ran out in 2025<br>vs ${h.base??'--'}% of other hours</div></div>`}
+async function surp(){const r=await get('/api/command/surprises',()=>null);if(!r)return;state.queries.surprises=r.queries;$('avgDay').textContent=r.avg_per_day;
+  const pc=v=>`<b style="color:${v>0?'var(--red)':'var(--green)'}">${v>0?'+':''}${v}%</b>`;
+  $('surp').innerHTML=`<div><h4>Days everyone prepares for</h4>${r.famous.map(x=>`<div class="sr"><span>${x.event}</span>${pc(x.vs_normal_pct)}</div>`).join('')}</div>
+  <div><h4>Days that actually blew up</h4>${r.busiest.map(x=>`<div class="sr"><span>${x.day.slice(5)}${x.likely_cause?' · '+x.likely_cause:''}</span>${pc(x.vs_normal_pct)}</div>`).join('')}</div>`}
+function jump(d,h){state.day=d;state.hour=h;$('hour').value=h;paintDays();render()}
+function paintDays(){$('days').innerHTML=DAYS.map((d,i)=>`<button class="${i===state.day?'on':''}" onclick="jump(${i},state.hour)">${d}</button>`).join('')}
+async function brief(lang){$('briefTxt').textContent='Elastic numbers → Mistral Large 4 is writing the briefing…';
+  const day=DAYS[state.day],h=state.hour;
+  try{const r=await fetch('/api/command/briefing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weekday:day,hour_from:Math.max(0,h-2),hour_to:Math.min(23,h+2),fleet:state.fleet,lang})});
+    const j=await r.json();$('briefTxt').style.color='var(--ink)';$('briefTxt').textContent=j.text;
+    $('briefTags').innerHTML='<span class="tag">mistral-large-4</span><span class="tag">voxtral-mini-tts-3</span><span class="tag">numbers: Elastic ES|QL</span>';
+    if(j.audio){const a=$('aud');a.src='data:audio/mpeg;base64,'+j.audio;a.play()}}
+  catch(e){$('briefTxt').textContent='Briefing endpoint not live yet.'}}
+function showQ(k){const q=state.queries[k];const d=$('drawer');d.innerHTML=q?`<b>Elastic ES|QL · ${k}</b>\n\n`+(Array.isArray(q)?q.join('\n\n'):(typeof q==='string'?q:JSON.stringify(q,null,2))):'<b>Query</b>\n\nBackend not live yet; this will show the exact ES|QL Elastic ran.';d.style.display='block'}
+$('hour').oninput=e=>{state.hour=+e.target.value;render()};
+$('fleet').onchange=e=>{state.fleet=+e.target.value;render()};
+setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}),1000);
+paintDays();render();proof();surp();
+</script></body></html>

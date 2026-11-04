@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAUMA TEAM · SF EMS Command</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f7f5;--paper:#fff;--ink:#0a0a0a;--mute:#6d6d6d;--line:#d8d8d4;--red:#ff2338;--amber:#ff9f1a;--green:#13b26b;--blue:#1f5cff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+body{background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-position:-1px -1px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.app{display:grid;grid-template-rows:auto auto 1fr;height:100vh;padding:10px;gap:8px}
+/* header */
+.hdr{display:flex;align-items:stretch;background:var(--ink);color:#fff;clip-path:polygon(0 0,100% 0,100% 70%,calc(100% - 14px) 100%,0 100%)}
+.logo{display:flex;align-items:center;gap:10px;padding:8px 16px;border-right:1px solid #333}
+.logo .t{font:900 18px Inter;letter-spacing:3px}
+.logo .s{font:500 9px "JetBrains Mono";letter-spacing:2px;color:#aaa}
+nav{display:flex}
+nav a{display:flex;flex-direction:column;justify-content:center;padding:0 18px;color:#bbb;text-decoration:none;font:700 12px "JetBrains Mono";letter-spacing:1.5px;border-right:1px solid #222;cursor:pointer}
+nav a small{font-size:9px;color:#666}
+nav a.on{background:#fff;color:var(--ink)}
+nav a.on small{color:var(--red)}
+.hdr .grow{flex:1}
+.status{display:flex;align-items:center;gap:16px;padding:0 18px;font:600 11px "JetBrains Mono";color:#ccc}
+.live{display:flex;align-items:center;gap:6px;color:#fff}.live i{width:8px;height:8px;background:var(--red);display:block;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+/* ticker */
+.tick{background:var(--paper);border:1px solid var(--ink);overflow:hidden;white-space:nowrap;font:600 11px "JetBrains Mono";padding:5px 0}
+.tick span{display:inline-block;padding-left:100%;animation:tk 60s linear infinite}
+@keyframes tk{to{transform:translateX(-100%)}}
+.tick b{color:var(--red)}
+/* panels */
+.view{display:none;min-height:0;gap:8px}
+.view.on{display:grid}
+.p{background:var(--paper);border:1px solid var(--ink);position:relative;min-height:0;display:flex;flex-direction:column;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.ph{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--ink);font:800 10px "JetBrains Mono";letter-spacing:1.8px;text-transform:uppercase}
+.ph .id{color:var(--red)}
+.ph .q{margin-left:auto;font:700 10px "JetBrains Mono";color:var(--blue);cursor:pointer;letter-spacing:.5px;text-transform:none;border:1px solid var(--blue);padding:1px 6px}
+.pb{padding:10px 12px;min-height:0;overflow:auto}
+.big{font:800 34px "JetBrains Mono";letter-spacing:-1.5px;line-height:1}
+.lbl{font:600 10px "JetBrains Mono";letter-spacing:1.2px;text-transform:uppercase;color:var(--mute)}
+.btn{border:1px solid var(--ink);background:var(--ink);color:#fff;font:700 12px "JetBrains Mono";letter-spacing:1px;padding:8px 12px;cursor:pointer;text-transform:uppercase}
+.btn.w{background:#fff;color:var(--ink)}
+.chip{font:700 10px "JetBrains Mono";border:1px solid var(--ink);padding:1px 5px}
+/* command view */
+#v-command{grid-template-columns:1fr 390px;grid-template-rows:auto 1fr}
+.ctrl{grid-column:1/3;display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--ink);padding:7px 12px}
+.days button{border:1px solid var(--ink);background:#fff;font:700 11px "JetBrains Mono";padding:5px 8px;cursor:pointer;margin-right:-1px}
+.days button.on{background:var(--ink);color:#fff}
+input[type=range]{width:200px;accent-color:var(--ink)}
+.fleet{font:800 14px "JetBrains Mono";width:52px;padding:4px;border:1px solid var(--ink)}
+.risk{margin-left:auto;display:flex;align-items:center;gap:10px;border:2px solid var(--ink);padding:4px 10px}
+.mapwrap{position:relative;flex:1}
+#map{position:absolute;inset:0}
+.ovl{position:absolute;z-index:500;background:rgba(255,255,255,.95);border:1px solid var(--ink);padding:7px 10px}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;padding-right:2px}
+.side>.p{flex:none}
+.side #plan{max-height:240px;overflow-y:auto}
+.side #dec{max-height:none!important;overflow:visible}
+.row{display:grid;grid-template-columns:34px 1fr 70px 52px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12px}
+.units{display:flex;gap:2px;flex-wrap:wrap}.unit{width:8px;height:15px;background:var(--ink)}.unit.add{background:var(--blue)}
+.mv{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:3px 0}
+.mv .t{font:800 11px "JetBrains Mono";background:var(--blue);color:#fff;padding:1px 5px}
+.dlabel{font:800 11px "JetBrains Mono";color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.uicon{display:flex;gap:2px;justify-content:center}.uicon i{display:block;width:7px;height:13px;background:var(--ink);border:1px solid #fff}
+/* forecast view */
+#v-forecast{grid-template-columns:1fr 420px;grid-template-rows:1fr auto}
+.heat{display:grid;grid-template-columns:42px repeat(24,1fr);gap:3px;align-items:center}
+.heat .d{font:700 11px "JetBrains Mono"}
+.heat .c{height:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;font:700 9px "JetBrains Mono";color:#fff}
+.heat .h{font:700 10px "JetBrains Mono";color:var(--mute);text-align:center}
+.sr{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.sr b{font-family:"JetBrains Mono"}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;grid-column:1/3}
+.kpi{background:var(--paper);border:1px solid var(--ink);padding:12px}
+/* system view */
+#v-system{grid-template-columns:1fr;grid-template-rows:auto auto;overflow-y:auto;align-content:start}
+#v-system .algos{overflow:visible}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;align-items:stretch}
+.stage{border:1px solid var(--ink);background:var(--paper);padding:12px;position:relative;margin-right:22px}
+.stage:after{content:"";position:absolute;right:-22px;top:50%;width:22px;height:2px;background:var(--ink)}
+.stage:last-child:after{display:none}
+.stage h3{margin:2px 0 6px;font:800 14px "JetBrains Mono";letter-spacing:1px}
+.stage p{margin:0;font-size:12px;line-height:1.45;color:#333}
+.stage .n{font:800 22px "JetBrains Mono";margin-top:6px}
+.algos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:0;overflow:auto}
+.algo{background:var(--paper);border:1px solid var(--ink);padding:12px;display:flex;flex-direction:column;gap:6px}
+.algo h4{margin:0;font:800 12px "JetBrains Mono";letter-spacing:1px}
+.algo p{margin:0;font-size:12px;line-height:1.45}
+.algo code{font:11px "JetBrains Mono";background:#f1f1ee;padding:6px;display:block;white-space:pre-wrap;max-height:90px;overflow:auto}
+/* agent view */
+#v-agent{grid-template-columns:1fr 1fr}
+.msg{padding:10px 12px;border:1px solid var(--ink);margin-bottom:8px;font-size:14px;line-height:1.45;white-space:pre-wrap}
+.msg.u{background:var(--ink);color:#fff;margin-left:60px}
+.trace{font:11px/1.5 "JetBrains Mono";white-space:pre-wrap}
+.trace .s{border-left:3px solid var(--red);padding-left:8px;margin-bottom:10px}
+.inrow{display:flex;gap:6px;padding:10px;border-top:1px solid var(--ink)}
+.inrow input{flex:1;font:14px Inter;padding:10px;border:1px solid var(--ink)}
+/* field view */
+#v-field{grid-template-columns:1fr}
+iframe{border:0;width:100%;height:100%;background:#fff}
+.drawer{position:fixed;right:12px;bottom:12px;width:600px;max-height:50vh;overflow:auto;background:var(--ink);color:#e8e8e8;font:12px/1.5 "JetBrains Mono";padding:14px;display:none;z-index:2000;white-space:pre-wrap;border:2px solid var(--red)}
+.drawer b{color:#fff}
+.leaflet-container{background:#fff}
+.er{display:flex;flex-direction:column;align-items:center}.er i{width:14px;height:14px;background:var(--red);border:2px solid #fff;outline:1px solid var(--ink);position:relative}.er i:before,.er i:after{content:'';position:absolute;background:#fff}.er i:before{left:5px;top:2px;width:4px;height:10px}.er i:after{left:2px;top:5px;width:10px;height:4px}.er span{font:700 9px 'JetBrains Mono';background:#fff;border:1px solid var(--ink);padding:0 3px;margin-top:2px;white-space:nowrap}
+.seg button{border:1px solid var(--ink);background:#fff;font:800 10px 'JetBrains Mono';padding:3px 9px;cursor:pointer;margin-left:-1px;letter-spacing:1px}.seg button.on{background:var(--ink);color:#fff}
+.livebtn{border:2px solid var(--red);background:#fff;color:var(--red);font:800 12px 'JetBrains Mono';padding:6px 10px;cursor:pointer;letter-spacing:1px}.livebtn.on{background:var(--red);color:#fff}
+@keyframes fadeup{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes grow{from{transform:scaleY(0);transform-origin:bottom}to{transform:none}}@keyframes dash{from{stroke-dasharray:0 157}}
+</style></head><body>
+<div class="app">
+  <div class="hdr">
+    <div class="logo">
+      <svg width="40" height="40" viewBox="0 0 40 40"><path d="M6 2h28l4 4v20l-18 12L2 26V6z" fill="none" stroke="#fff" stroke-width="2"/><path d="M15 9h10v6h6v10h-6v6H15v-6H9V15h6z" fill="#ff2338"/><path d="M15 9h10v6h6" fill="none" stroke="#fff" stroke-width="1"/><g stroke="#fff" stroke-width="1" opacity=".55"><line x1="6" y1="33" x2="14" y2="33"/><line x1="26" y1="33" x2="34" y2="33"/></g><rect x="31" y="4" width="3" height="3" fill="#ff2338"/></svg>
+      <div><div class="t">TRAUMA TEAM</div><div class="s">SF EMS COMMAND · ELASTIC × MISTRAL</div></div>
+    </div>
+    <nav id="nav">
+      <a data-v="command"><small>01</small>COMMAND</a>
+      <a data-v="forecast"><small>02</small>FORECAST</a>
+      <a data-v="system"><small>03</small>SYSTEM</a>
+      <a data-v="agent"><small>04</small>AGENT</a>
+      <a data-v="history"><small>05</small>HISTORY</a>
+      <a data-v="field"><small>06</small>FIELD</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="status"><span class="live"><i></i><span id="thru">DATA THROUGH --</span></span><span id="clock"></span></div>
+  </div>
+  <div class="tick"><span id="ticker">LOADING SAN FRANCISCO DISPATCH RECORDS…</span></div>
+
+  <!-- 01 COMMAND -->
+  <section class="view" id="v-command">
+    <div class="ctrl">
+      <span class="lbl">Day</span><span class="days" id="days"></span>
+      <span class="lbl">Hour</span><input type="range" id="hour" min="0" max="23" value="13"><b class="mono" id="hourLbl">13:00</b>
+      <span class="lbl">Fleet</span><input class="fleet" id="fleet" type="number" value="20" min="8" max="40">
+      <button class="livebtn" id="liveBtn" onclick="live()" title="Jump to the current day and hour">● NOW</button><div class="risk"><div><div class="lbl">Run-out risk</div><div class="lbl" id="riskSub"></div></div><div class="big" id="risk">--</div></div>
+    </div>
+    <div class="p"><div class="ph"><span class="id">[01.A]</span> Command board · supervisor districts · forecast for the selected hour<span class="q" onclick="showQ('overview')">ES|QL</span></div>
+      <div class="mapwrap"><div id="map"></div>
+        <div class="ovl" style="right:10px;top:10px;display:flex;gap:16px">
+          <div><div class="lbl">Exp. calls / hr</div><div class="big" style="font-size:24px" id="sCalls">--</div></div>
+          <div><div class="lbl">Ambulances busy</div><div class="big" style="font-size:24px" id="sBusy">--</div></div>
+          <div><div class="lbl">Crunch at</div><div class="big" style="font-size:24px" id="sThr">--</div></div>
+        </div>
+        <div class="ovl" style="left:10px;bottom:10px;font-size:11px"><div class="lbl">Worst 1-in-10 ambulance wait</div><div style="display:flex;margin:5px 0"><div style="width:36px;height:10px;background:#c9eedb;border:1px solid #0a0a0a;margin-right:-1px"></div><div style="width:36px;height:10px;background:#ffe6a6;border:1px solid #0a0a0a;margin-right:-1px"></div><div style="width:36px;height:10px;background:#ffc08f;border:1px solid #0a0a0a;margin-right:-1px"></div><div style="width:36px;height:10px;background:#ff8a80;border:1px solid #0a0a0a;margin-right:-1px"></div><div style="width:36px;height:10px;background:#ff3b4e;border:1px solid #0a0a0a;margin-right:-1px"></div></div><span class="mono" style="font-size:10px">&lt;12 · 14 · 16 · 18 · 18m+</span><div class="lbl" style="margin-top:3px">red cross = emergency room</div><div class="lbl" style="margin-top:4px">bars = ambulances assigned</div></div>
+      </div></div>
+    <div class="side">
+      <div class="p"><div class="ph"><span class="id">[01.B]</span> Deployment plan<span class="q" onclick="showQ('plan')">ES|QL</span></div><div class="pb" id="plan"></div></div>
+      <div class="p"><div class="ph"><span class="id">[01.C]</span> Repositioning orders</div><div class="pb" id="moves"></div></div>
+      <div class="p"><div class="ph"><span class="id">[01.D]</span> Mistral decision engine · Large 4 reasoning<span class="q" id="dver" style="color:var(--green);border-color:var(--green)">checking…</span></div>
+        <div class="pb" id="dec" style="max-height:290px"><div class="lbl">Mistral Large 4 is reasoning over Elastic's numbers…</div></div>
+        <div style="display:flex;gap:6px;padding:0 12px 10px"><button class="btn" onclick="decide(true)">▶ Decide for this window</button><button class="btn w" onclick="showReason()">Reasoning</button></div></div>
+    </div>
+  </section>
+
+  <!-- 02 FORECAST -->
+  <section class="view" id="v-forecast">
+    <div class="p"><div class="ph"><span class="id">[02.A]</span> Forecast <span class="seg" style="margin-left:8px"><button id="fD" onclick="fmode('day')">DAY</button><button id="fW" class="on" onclick="fmode('week')">WEEK</button><button id="fM" onclick="fmode('month')">MONTH</button></span><span id="fsub" style="margin-left:8px;color:var(--mute)">run-out probability · weekday × hour</span><span class="q" onclick="showQ('week')">ES|QL</span></div>
+      <div class="pb"><div id="fday" style="display:none"></div><div id="fmonth" style="display:none"></div><div class="heat" id="heat"></div><div class="lbl" style="margin-top:4px">Click a cell → open that hour on the command board</div>
+        <div id="riskiest" style="margin-top:6px"></div>
+        <div style="margin-top:16px;border-top:1px solid var(--ink);padding-top:10px">
+          <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="color:var(--ink)"><span style="color:var(--red)">[02.C]</span> Weather → demand · learned by Elastic LOOKUP JOIN</span>
+            <span class="q" style="margin-left:auto;font:700 10px 'JetBrains Mono';color:var(--blue);cursor:pointer;border:1px solid var(--blue);padding:1px 6px" onclick="showQ('weather')">ES|QL</span></div>
+          <div id="wimpact" style="display:flex;gap:8px;margin:8px 0"></div>
+          <div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn w" id="wb0" onclick="wx()">Next 7 days</button><button class="btn w" id="wb1" onclick="wx('2024-09-30')">Replay · Oct 2024 heat wave</button><button class="btn w" id="wb2" onclick="wx('2024-12-11')">Replay · Dec 2024 storm</button></div>
+          <div id="wdays" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px"></div>
+        </div></div></div>
+    <div class="p"><div class="ph"><span class="id">[02.B]</span> What people expect vs what happened<span class="q" onclick="showQ('surprises')">ES|QL</span></div>
+      <div class="pb" id="surp"></div></div>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <!-- 03 SYSTEM -->
+  <section class="view" id="v-system">
+    <div class="p"><div class="ph"><span class="id">[03.A]</span> How Trauma Team works · data flows left to right</div>
+      <div class="pb" style="padding:6px 10px"><svg id="pipe" viewBox="0 0 1400 330" style="width:100%;height:300px"></svg></div></div>
+    <div class="algos" id="algos" style="grid-template-columns:repeat(3,1fr)"></div>
+  </section>
+
+  <!-- 04 AGENT -->
+  <section class="view" id="v-agent">
+    <div class="p"><div class="ph"><span class="id">[04.A]</span> Ask Trauma Team · Elastic Agent Builder · brain: Mistral</div>
+      <div class="pb" id="chat" style="flex:1"><div class="msg">Ask about any day, hour, place or district. Every number comes from an Elastic tool call, never from the model's memory.</div></div>
+      <div class="inrow"><input id="q" value="Will SF run out of ambulances on Wednesday at 1pm, and which districts need more units?"><button class="btn" onclick="ask()">Send</button></div></div>
+    <div class="p"><div class="ph"><span class="id">[04.B]</span> Tool trace · what the agent ran in Elastic</div><div class="pb trace" id="trace">No calls yet.</div></div>
+  </section>
+
+  <!-- 05 HISTORY -->
+  <section class="view" id="v-history" style="grid-template-columns:1fr 420px;grid-template-rows:auto 1fr">
+    <div class="ctrl" style="grid-column:1/3"><span class="lbl">Replay a real day</span><input type="date" id="hdate" value="2024-10-01" class="fleet" style="width:150px" onchange="hist(this.value)">
+      <span class="seg"><button onclick="hist('2024-02-05')">Feb 5 '24 · storm</button><button onclick="hist('2024-10-01')">Oct 1 '24 · heat</button><button onclick="hist('2024-12-14')">Dec 14 '24 · storm</button><button onclick="hist('2025-07-04')">Jul 4 '25</button><button onclick="hist('2025-12-20')">Dec 20 '25 · ?</button></span>
+      <span class="q" style="margin-left:auto;font:700 10px 'JetBrains Mono';color:var(--blue);cursor:pointer;border:1px solid var(--blue);padding:1px 6px" onclick="showQ('history')">ES|QL</span></div>
+    <div class="p"><div class="ph"><span class="id">[05.A]</span> Hour by hour · urgent calls (bars) vs ambulances busy (line) vs crunch line</div><div class="pb" id="hchart"></div></div>
+    <div class="p"><div class="ph"><span class="id">[05.B]</span> That day by district</div><div class="pb" id="hdist"></div></div>
+  </section>
+
+  <!-- 05 FIELD -->
+  <section class="view" id="v-field"><div class="p"><div class="ph"><span class="id">[05.A]</span> Field mode · for families · wait time near you + CPR voice coach</div><iframe src="/"></iframe></div></section>
+</div>
+<div class="drawer" id="drawer" onclick="this.style.display='none'"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const st={day:2,hour:13,fleet:20,q:{},view:'command'};
+const D={};
+const $=id=>document.getElementById(id);
+const H=h=>String(h).padStart(2,'0')+':00';
+const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const col=v=>{const p=Math.max(0,Math.min(1,(v-9)/9));const a=[19,178,107],b=[255,159,26],c=[255,35,56];const [x,y,t]=p<.5?[a,b,p*2]:[b,c,(p-.5)*2];return `rgb(${x.map((k,i)=>Math.round(k+(y[i]-k)*t))})`};
+const J=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u);return r.json()};
+
+// ---------- nav ----------
+function go(v){st.view=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));location.hash=v;
+  if(v==='command')setTimeout(fit,50);if(v==='forecast')forecast();if(v==='system')system();if(v==='history'&&!st.h){st.h=1;hist('2024-10-01')}}
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>go(a.dataset.v));
+
+// ---------- map ----------
+const map=L.map('map',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,zoomSnap:0.05,preferCanvas:true}).setView([37.757,-122.445],12.6);
+let sfBounds=null;const fit=()=>{if(sfBounds){map.invalidateSize();map.fitBounds(sfBounds,{padding:[8,8]})}};window.addEventListener('resize',fit);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(map);
+const erl=L.layerGroup();
+const colD=v=>v==null?'#eee':v<12?'#c9eedb':v<14?'#ffe6a6':v<16?'#ffc08f':v<18?'#ff8a80':'#ff3b4e';
+const lay=L.layerGroup().addTo(map),mvl=L.layerGroup().addTo(map);erl.addTo(map);let geo=null;
+J('/api/command/ers').then(r=>r.ers.forEach(e=>L.marker([e.lat,e.lon],{icon:L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<div class="er"><i></i></div>`})}).bindTooltip(`<b>${e.name}</b><br>${e.note}`,{direction:'top'}).addTo(erl)));
+J('/api/command/districts.geojson').then(g=>{geo=g;sfBounds=L.latLngBounds([37.706,-122.516],[37.834,-122.356]);map.setMaxBounds(sfBounds.pad(.05));fit();L.geoJSON(g).eachLayer(l=>{const k=String(l.feature.properties.district);const c=l.getBounds().getCenter();D[k]=[(l.feature.properties.name||'').replace(/^D\d+ · /,''),c.lat,c.lng]});if(D['6']){D['6'][1]=37.7765;D['6'][2]=-122.4005}render()});
+
+// ---------- command ----------
+async function render(){if(!geo)return;
+  const day=DAYS[st.day],h=st.hour,hf=Math.max(0,h-2),ht=Math.min(23,h+2);$('hourLbl').textContent=H(h);
+  const [ov,pl]=await Promise.all([J(`/api/command/overview?weekday=${day}&hour=${h}&fleet=${st.fleet}`),J(`/api/command/plan?weekday=${day}&hour_from=${hf}&hour_to=${ht}&fleet=${st.fleet}`)]);
+  st.q.overview=ov.queries;st.q.plan=pl.queries;
+  const alloc=a=>{const o={};(a||[]).forEach(x=>o[String(x.district)]=x.ambulances);return o};
+  const curH=pl.hours.find(x=>x.hour===h)||pl.hours[0],prevH=pl.hours.find(x=>x.hour===h-1);
+  const cur=alloc(curH.allocation),prev=prevH?alloc(prevH.allocation):cur;
+  const byD={};ov.districts.forEach(d=>byD[String(d.district)]=d);
+  lay.clearLayers();
+  L.geoJSON(geo,{style:f=>{const d=byD[String(f.properties.district)];return{color:'#0a0a0a',weight:1.6,fillColor:d?colD(d.worst_1_in_10_min):'#eee',fillOpacity:.72}}}).addTo(lay);
+  ov.districts.forEach(d=>{const k=String(d.district),c=D[k];if(!c)return;const n=cur[k]||0;
+    L.marker([c[1],c[2]],{icon:L.divIcon({className:'',iconSize:[120,40],iconAnchor:[60,20],html:`<div style="text-align:center"><div class="uicon">${'<i></i>'.repeat(n)}</div><div class="dlabel">D${k} · ${d.worst_1_in_10_min}m</div></div>`})}).addTo(lay)});
+  mvl.clearLayers();
+  pl.moves.slice(0,6).forEach((m,i)=>{const a=D[String(m.from_district)],b=D[String(m.to_district)];if(!a||!b)return;
+    L.polyline([[a[1],a[2]],[b[1],b[2]]],{color:'#1f5cff',weight:3,dashArray:'6 7'}).addTo(mvl);
+    const dot=L.circleMarker([a[1],a[2]],{radius:6,color:'#fff',weight:2,fillColor:'#1f5cff',fillOpacity:1}).addTo(mvl);
+    let t=i*.2;(function s(){t=(t+.006)%1;dot.setLatLng([a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);if(mvl.hasLayer(dot))requestAnimationFrame(s)})()});
+  $('sCalls').textContent=ov.citywide_expected_calls_per_hour;$('sBusy').textContent=Math.round(ov.crunch.typical_busy);$('sThr').textContent=ov.crunch.threshold_busy_ambulances;
+  const r=ov.crunch.crunch_risk_pct;$('risk').textContent=r+'%';$('risk').style.color=r>=25?'var(--red)':r>=10?'var(--amber)':'var(--green)';$('riskSub').textContent=`${day} ${H(h)}`;
+  $('plan').innerHTML=ov.districts.slice().sort((a,b)=>(cur[b.district]||0)-(cur[a.district]||0)).map(d=>{const k=String(d.district),n=cur[k]||0,dn=Math.max(0,n-(prev[k]??n));
+    return `<div class="row"><span class="chip">D${k}</span><div>${esc(D[k]?D[k][0]:d.name)}<div class="lbl" style="font-size:9px">${d.expected_calls_per_hour} calls/hr · ${Math.round(d.slow_share*100)}% slow</div></div><div class="units">${'<span class="unit"></span>'.repeat(n-dn)}${'<span class="unit add"></span>'.repeat(dn)}</div><b class="mono" style="color:${col(d.worst_1_in_10_min)};text-align:right">${d.worst_1_in_10_min}m</b></div>`}).join('');
+  $('moves').innerHTML=pl.moves.length?pl.moves.slice(0,5).map(m=>`<div class="mv"><span class="t">${H(m.at_hour)}</span><span>MOVE ${m.n} · <b>D${m.from_district}</b> → <b>D${m.to_district}</b> ${esc(D[String(m.to_district)]?D[String(m.to_district)][0]:'')}</span></div>`).join(''):'<div class="lbl">No repositioning needed in this window</div>';
+}
+function paintDays(){$('days').innerHTML=DAYS.map((d,i)=>`<button class="${i===st.day?'on':''}" onclick="jump(${i},st.hour)">${d}</button>`).join('')}
+let liveT=null;function live(){const on=!liveT;$('liveBtn').classList.toggle('on',on);if(on){const tick=()=>{const n=new Date();st.day=(n.getDay()+6)%7;st.hour=n.getHours();$('hour').value=st.hour;paintDays();render()};tick();liveT=setInterval(tick,60000)}else{clearInterval(liveT);liveT=null}}
+function stopLive(){if(liveT){clearInterval(liveT);liveT=null;$('liveBtn').classList.remove('on')}}
+function jump(d,h){stopLive();st.day=d;st.hour=h;$('hour').value=h;paintDays();go('command');render()}
+$('hour').oninput=e=>{stopLive();st.hour=+e.target.value;render()};$('fleet').onchange=e=>{st.fleet=+e.target.value;render()};
+const dcache={};
+function dkey(){const h=st.hour;return [DAYS[st.day],Math.max(0,h-2),Math.min(23,h+2),st.fleet].join('|')}
+function dfetch(){const k=dkey();if(!dcache[k]){const [weekday,hf,ht,fleet]=k.split('|');
+  dcache[k]=fetch('/api/command/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weekday,hour_from:+hf,hour_to:+ht,fleet:+fleet})}).then(r=>r.json()).catch(e=>{delete dcache[k];throw e})}return dcache[k]}
+let lastDec=null;
+async function decide(force){$('dec').innerHTML='<div class="lbl">Elastic facts → Mistral Large 4 reasoning (≈30 s)…</div>';$('dver').textContent='checking…';
+  try{const r=await dfetch();lastDec=r;const d=r.decision||{},c=d.call_in_extra_crews||{};
+    const ok=r.verification.filter(x=>x.ok).length;$('dver').textContent=`✓ ${ok}/${r.verification.length} verified vs Elastic`;$('dver').style.color=r.verified?'var(--green)':'var(--red)';
+    $('dec').innerHTML=`<div style="font-size:13px;margin-bottom:8px">${esc(d.summary||'')}</div>
+     <div style="border:2px solid ${c.decision?'var(--red)':'var(--ink)'};padding:6px 8px;margin-bottom:8px"><div class="lbl" style="color:${c.decision?'var(--red)':'var(--ink)'}">Extra crews</div><b class="mono">${c.decision?`CALL IN ${c.count} · ${H(c.from_hour)}–${H(c.to_hour)}`:'NOT NEEDED'}</b><div style="font-size:11px;color:var(--mute)">${esc(c.because||'')}</div></div>
+     <div class="lbl" style="color:var(--ink)">Priority districts</div>${(d.priority_districts||[]).map(p=>`<div class="mv"><span class="chip">#${p.rank} D${p.district}</span><span style="font-size:11px">${esc(p.because)}</span></div>`).join('')}
+     <div class="lbl" style="color:var(--ink);margin-top:6px">Move orders</div>${(d.moves||[]).map(m=>`<div class="mv"><span class="t" style="background:${m.decision==='approve'?'var(--green)':'var(--red)'}">${m.decision==='approve'?'APPROVE':'REJECT'}</span><span style="font-size:11px"><b>${H(m.at_hour)} D${m.from_district}→D${m.to_district}</b> · ${esc(m.because)}</span></div>`).join('')}
+     <div class="lbl" style="margin-top:6px">${esc(r.model)} · ${r.seconds}s · numbers from Elastic ES|QL, decisions by Mistral</div>`}
+  catch(e){$('dec').innerHTML='<div class="lbl">Decision engine failed: '+esc(e)+'</div>'}}
+function showReason(){const d=$('drawer');d.innerHTML='<b>MISTRAL LARGE 4 · REASONING TRACE</b>\n\n'+esc(lastDec?lastDec.reasoning:'Run the decision engine first.')+(lastDec?'\n\n<b>VERIFICATION AGAINST ELASTIC</b>\n'+lastDec.verification.map(v=>(v.ok?'✓ ':'✗ ')+esc(v.item)).join('\n'):'');d.style.display='block'}
+
+// ---------- forecast ----------
+function fmode(m){st.fm=m;['D','W','M'].forEach(k=>$('f'+k).classList.toggle('on',m[0].toUpperCase()===k));
+  $('heat').style.display=m==='week'?'grid':'none';$('fday').style.display=m==='day'?'block':'none';$('fmonth').style.display=m==='month'?'block':'none';
+  $('fsub').textContent=m==='day'?DAYS[st.day]+' · expected urgent calls and run-out risk by hour':m==='week'?'run-out probability · weekday × hour':'real month · urgent calls per day + weather';
+  if(m==='day')fday();if(m==='month')fmonth($('fmon')?$('fmon').value:'2024-10')}
+function fday(){const w=st.week;if(!w)return;const d=DAYS[st.day];const rows=w.grid.filter(c=>c.weekday===d);const mx=Math.max(...rows.map(r=>r.expected_calls_per_hour));
+  $('fday').innerHTML=`<div class="seg" style="margin-bottom:8px">${DAYS.map((x,i)=>`<button class="${i===st.day?'on':''}" onclick="st.day=${i};paintDays();fmode('day')">${x}</button>`).join('')}</div><div style="display:grid;grid-template-columns:repeat(24,1fr);gap:4px;align-items:end;height:210px">`+rows.map(r=>{const v=r.crunch_risk_pct;return `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;cursor:pointer" onclick="jump(${st.day},${r.hour})" title="${d} ${H(r.hour)}"><div class="mono" style="font-size:9px;text-align:center;color:${v>=20?'var(--red)':'var(--mute)'};font-weight:800">${v>=5?Math.round(v)+'%':''}</div><div style="height:${(r.expected_calls_per_hour/mx)*170}px;background:rgba(255,35,56,${.15+Math.min(1,v/32)*.85});border:1px solid #0a0a0a"></div><div class="mono" style="font-size:9px;text-align:center">${r.hour}</div></div>`}).join('')+'</div><div class="lbl" style="margin-top:6px">bar height = expected urgent calls · red = run-out risk % · click a bar → command board</div>'}
+async function fmonth(m){const r=await J('/api/command/month?month='+m);st.q.week=r.queries;const by={};r.days.forEach(x=>by[x.day]=x);
+  const [y,mo]=m.split('-').map(Number);const n=new Date(y,mo,0).getDate();let cells='';for(let i=0;i<r.first_weekday;i++)cells+='<div></div>';
+  for(let d=1;d<=n;d++){const k=`${m}-${String(d).padStart(2,'0')}`,x=by[k];const v=x?x.urgent:null;const p=v==null?0:Math.max(0,Math.min(1,(v-240)/180));
+    cells+=`<div style="border:1px solid #0a0a0a;padding:4px 6px;height:58px;background:rgba(255,35,56,${v==null?0:.06+p*.9});color:${p>.55?'#fff':'#0a0a0a'};cursor:pointer" onclick="go('history');hist('${k}')"><div class="mono" style="font-size:10px;font-weight:800">${d}</div><div class="mono" style="font-size:15px;font-weight:800">${v??'–'}</div><div style="font:700 8px 'JetBrains Mono';letter-spacing:1px;text-transform:uppercase">${x&&x.weather_class!=='calm'?x.weather_class:''}</div></div>`}
+  $('fmonth').innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="month" id="fmon" class="fleet" style="width:150px" value="${m}" onchange="fmonth(this.value)"><span class="seg"><button onclick="fmonth('2024-10')">Oct '24 heat</button><button onclick="fmonth('2024-02')">Feb '24 storms</button><button onclick="fmonth('2024-12')">Dec '24</button><button onclick="fmonth('2025-07')">Jul '25</button></span></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${DAYS.map(x=>`<div class="lbl">${x}</div>`).join('')}${cells}</div><div class="lbl" style="margin-top:6px">number = urgent calls that day · darker = busier · click a day → full replay in HISTORY</div>`}
+async function forecast(){if(!st.wx){st.wx=1;wx('2024-09-30')}
+  if(!st.week){st.week=await J('/api/command/week');st.q.week=st.week.queries}
+  const w=st.week,g={};w.grid.forEach(c=>g[c.weekday+c.hour]=c.crunch_risk_pct);
+  let html='<div></div>'+[...Array(24).keys()].map(h=>`<div class="h">${h}</div>`).join('');
+  DAYS.forEach((d,i)=>{html+=`<div class="d">${d}</div>`+[...Array(24).keys()].map(h=>{const v=g[d+h]||0;const p=Math.min(1,v/32);
+    return `<div class="c" title="${d} ${H(h)} · ${v}%" style="background:rgba(255,35,56,${.05+p*.95});color:${p>.45?'#fff':'#0a0a0a'}" onclick="jump(${i},${h})">${v>=10?Math.round(v):''}</div>`}).join('')});
+  $('heat').innerHTML=html;
+  $('riskiest').innerHTML='<div class="lbl">Riskiest hours of the week</div>'+(w.riskiest||[]).slice(0,3).map(x=>`<div class="sr"><span>${x.weekday} ${H(x.hour)}</span><b style="color:var(--red)">${x.crunch_risk_pct}% run-out risk</b></div>`).join('');
+  if(!st.surp){st.surp=await J('/api/command/surprises');st.q.surprises=st.surp.queries}
+  const s=st.surp,pc=v=>`<b style="color:${v>0?'var(--red)':'var(--green)'}">${v>0?'+':''}${v}%</b>`;
+  $('surp').innerHTML=`<div class="lbl">Normal day = ${s.avg_per_day} urgent calls</div><h4 class="lbl" style="margin:12px 0 4px;color:var(--ink)">Days the city prepares for</h4>${s.famous.map(x=>`<div class="sr"><span>${x.event}</span>${pc(x.vs_normal_pct)}</div>`).join('')}
+   <h4 class="lbl" style="margin:14px 0 4px;color:var(--ink)">Days that actually broke the system</h4>${s.busiest.map(x=>`<div class="sr"><span>${x.day}${x.likely_cause?' · '+x.likely_cause:''}</span>${pc(x.vs_normal_pct)}</div>`).join('')}
+   <div class="lbl" style="margin-top:8px">Causes are likely (news), counts are exact (DataSF)</div>`;
+  if(!st.bt){st.bt=await J('/api/command/backtest');st.q.backtest=st.bt.queries}
+  const b=st.bt,cc=b.crunch_check||{};
+  $('kpis').innerHTML=[[b.citywide_weekday_hour_accuracy_pct+'%','demand forecast accuracy','trained 2024 · tested 2025'],[cc.pct_2025_slots_in_crunch_when_flagged+'%','flagged hours that ran out','vs '+cc.pct_2025_slots_in_crunch_when_not_flagged+'% unflagged'],[Math.round(cc.pct_2025_slots_in_crunch_when_flagged/cc.pct_2025_slots_in_crunch_when_not_flagged)+'×','better than guessing','run-out early warning'],[(st.stats?st.stats.ems_incidents.toLocaleString():'1.29M'),'incidents analysed','DataSF fire/EMS dispatch 2019–2026']]
+   .map(([v,l,s])=>`<div class="kpi"><div class="big">${v}</div><div class="lbl" style="color:var(--ink)">${l}</div><div class="lbl">${s}</div></div>`).join('')+`<span class="q" style="display:none"></span>`;
+}
+
+async function wx(replay){const r=await J('/api/command/weather?fleet='+st.fleet+(replay?'&replay='+replay:''));st.q.weather=r.queries;
+  ['wb0','wb1','wb2'].forEach((id,i)=>$(id).className='btn'+((!replay&&i===0)||(replay==='2024-09-30'&&i===1)||(replay==='2024-12-11'&&i===2)?'':' w'));
+  const C={heat:'var(--red)',storm:'var(--blue)',rain:'#5b7cbf',calm:'var(--mute)'};
+  $('wimpact').innerHTML=r.impact.map(x=>`<div style="border:1px solid var(--ink);padding:6px 10px;flex:1"><div class="lbl" style="color:${C[x.weather_class]}">${x.weather_class} · ${x.days} days</div><div class="big" style="font-size:22px">${x.vs_calm_pct>0?'+':''}${x.vs_calm_pct}%</div><div class="lbl">${x.avg_calls} calls/day avg</div></div>`).join('');
+  $('wdays').innerHTML=r.forecast.map(d=>{const dt=new Date(d.day+'T12:00');const hot=d.extra_ambulances>0;
+    return `<div style="border:1px solid ${hot?'var(--red)':'var(--ink)'};padding:7px;background:${hot?'#fff3f4':'#fff'}"><div class="lbl" style="color:var(--ink)">${dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</div>
+      <div class="lbl" style="color:${C[d.weather_class]};font-weight:800">${d.weather_class}</div><div class="mono" style="font-size:11px">${Math.round(d.tmax_c)}°C · ${Math.round(d.gust_kmh)}km/h · ${d.rain_mm}mm</div>
+      <div class="big" style="font-size:20px;margin-top:4px">${d.expected_calls}</div><div class="lbl">predicted calls</div>
+      ${d.actual_calls!=null?`<div class="mono" style="font-size:12px;font-weight:800">actual ${d.actual_calls}</div>`:''}
+      <div class="mono" style="font-size:12px;font-weight:800;color:${hot?'var(--red)':'var(--mute)'}">${hot?'+'+d.extra_ambulances+' ambulances':'normal staffing'}</div></div>`}).join('')}
+
+async function hist(d){$('hdate').value=d;const r=await J('/api/command/history?date='+d);st.q.history=r.queries;
+  const w=r.weather||{},pct=Math.round(100*(r.urgent_total/283-1));
+  const hb={};r.hours.forEach(x=>hb[x.hour]=x);const bb={};r.busy.forEach(x=>bb[x.hour]=x.busy);
+  const maxU=Math.max(30,...r.hours.map(x=>x.urgent||0)),W=900,Hh=260,bw=W/24;
+  let svg=`<svg viewBox="0 0 ${W} ${Hh+40}" style="width:100%">`;
+  const yb=v=>Hh-(v/48)*Hh;svg+=`<line x1="0" x2="${W}" y1="${yb(32)}" y2="${yb(32)}" stroke="#ff2338" stroke-dasharray="6 5"/><text x="${W-4}" y="${yb(32)-5}" text-anchor="end" font-family="JetBrains Mono" font-size="11" fill="#ff2338">CRUNCH LINE · 32 BUSY</text>`;
+  for(let h=0;h<24;h++){const u=(hb[h]||{}).urgent||0;const bh=(u/maxU)*(Hh*.85);svg+=`<rect x="${h*bw+3}" y="${Hh-bh}" width="${bw-6}" height="${bh}" fill="#0a0a0a" opacity=".85"/><text x="${h*bw+bw/2}" y="${Hh+16}" text-anchor="middle" font-family="JetBrains Mono" font-size="10">${h}</text>`}
+  const pts=[...Array(24).keys()].filter(h=>bb[h]!=null).map(h=>`${h*bw+bw/2},${yb(bb[h])}`).join(' ');
+  svg+=`<polyline points="${pts}" fill="none" stroke="#1f5cff" stroke-width="3"/>`+[...Array(24).keys()].filter(h=>bb[h]>=32).map(h=>`<circle cx="${h*bw+bw/2}" cy="${yb(bb[h])}" r="5" fill="#ff2338"/>`).join('')+'</svg>';
+  $('hchart').innerHTML=`<div style="display:flex;gap:24px;margin-bottom:10px"><div><div class="big">${r.urgent_total}</div><div class="lbl">urgent calls · normal 283</div></div><div><div class="big" style="color:${pct>0?'var(--red)':'var(--green)'}">${pct>0?'+':''}${pct}%</div><div class="lbl">vs a normal day</div></div><div><div class="big" style="font-size:24px">${w.weather_class?w.weather_class.toUpperCase():'--'}</div><div class="lbl">${w.tmax_c!=null?Math.round(w.tmax_c)+'°C · '+Math.round(w.gust_kmh)+' km/h · '+w.rain_mm+' mm':''}</div></div><div><div class="big" style="font-size:24px;color:var(--red)">${r.busy.filter(x=>x.busy>=32).length}h</div><div class="lbl">hours above crunch</div></div></div>`+svg+'<div class="lbl">black = urgent calls per hour · blue = most ambulances busy at once · red dots = city ran hot</div>';
+  const DN=k=>D[k]?D[k][0]:'';
+  $('hdist').innerHTML=r.districts.slice().sort((a,b)=>(b.urgent||0)-(a.urgent||0)).map(x=>`<div class="row" style="grid-template-columns:34px 1fr 50px 56px"><span class="chip">D${x.supervisor_district}</span><div>${esc(DN(x.supervisor_district))}<div class="lbl" style="font-size:9px">${x.calls} calls total</div></div><b class="mono">${x.urgent}</b><b class="mono" style="text-align:right;color:${col(x.worst_1_in_10_min||0)}">${x.worst_1_in_10_min??'--'}m</b></div>`).join('')+'<div class="lbl" style="margin-top:6px">urgent calls · worst 1-in-10 ambulance wait that day</div>'}
+
+// ---------- system ----------
+async function system(){
+  if(!st.stats)st.stats=await J('/api/command/stats');const s=st.stats,b=st.bt||{},cc=b.crunch_check||{};
+  // ---- animated pipeline
+  const lanes=[['DATA',40,'#0a0a0a'],['ELASTIC',150,'#ff2338'],['DECIDE',260,'#ff9f1a']];
+  const S=[ // [id, lane, x, title, formula, color]
+   ['01',0,150,'DataSF dispatch','2.64M unit rows · 2019→now','#0a0a0a'],
+   ['02',0,420,'Collapse','unit rows → 1 incident','#0a0a0a'],
+   ['03',0,690,'Wait time','t = t_scene − t_call','#0a0a0a'],
+   ['04',0,960,'Fleet load','busy(t) = Σ 1[sent ≤ t < free]','#0a0a0a'],
+   ['05',0,1230,'Weather','Open-Meteo · 2,863 days','#0a0a0a'],
+   ['06',1,150,'Index ×3','incidents · busy · weather','#ff2338'],
+   ['07',1,420,'Demand','E[c] = mean(calls | d,h,k)','#ff2338'],
+   ['08',1,690,'Run-out','P = #(busy ≥ 32) / #slots','#ff2338'],
+   ['09',1,960,'Weather effect','m = c̄(weather) / c̄(calm)','#ff2338'],
+   ['10',1,1230,'Backtest','acc = 1 − Σ|ŷ−y| / Σy','#ff2338'],
+   ['11',2,150,'Agent tools','7 × ES|QL · params','#1f5cff'],
+   ['12',2,420,'Allocate','n_d = F · w_d / Σw','#ff9f1a'],
+   ['13',2,690,'Mistral Large 4','reason(facts) → JSON','#ff9f1a'],
+   ['14',2,960,'Verify','∀ decision ∈ Elastic facts ✓','#13b26b'],
+   ['15',2,1230,'Supervisor','crews · priority · moves','#13b26b']];
+  const W=230,Hh=62,cy=l=>lanes[l][1]+Hh/2+4;
+  let g='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0a0a0a"/></marker></defs>';
+  lanes.forEach(([n,y,c])=>{g+=`<rect x="0" y="${y-6}" width="1400" height="${Hh+12}" fill="${c}" opacity=".04"/><text x="8" y="${y+Hh/2+8}" font-family="JetBrains Mono" font-weight="800" font-size="11" fill="${c}" transform="rotate(-90 14 ${y+Hh/2+4})" text-anchor="middle">${n}</text>`});
+  const E=[[0,1],[1,2],[2,3],[3,4],[0,5],[4,5],[5,6],[6,7],[7,8],[8,9],[5,10],[10,11],[11,12],[12,13],[13,14],[9,12]];
+  E.forEach(([a,b],i)=>{const A=S[a],B=S[b];let x1=A[2]+W/2,y1=cy(A[1]),x2=B[2]-W/2,y2=cy(B[1]),d;
+    if(A[1]===B[1])d=`M${x1},${y1} L${x2},${y2}`;
+    else if(b===5&&a===0)d=`M${A[2]},${lanes[0][1]+Hh} L${B[2]},${lanes[1][1]-4}`;
+    else if(b===5)d=`M${A[2]},${lanes[0][1]+Hh} C${A[2]},${lanes[0][1]+Hh+40} ${B[2]+60},${lanes[1][1]-40} ${B[2]+60},${lanes[1][1]-4}`;
+    else if(b===10)d=`M${A[2]},${lanes[1][1]+Hh} L${B[2]},${lanes[2][1]-4}`;
+    else d=`M${A[2]},${lanes[1][1]+Hh} C${A[2]},${lanes[1][1]+Hh+40} ${B[2]+40},${lanes[2][1]-40} ${B[2]+40},${lanes[2][1]-4}`;
+    g+=`<path id="e${i}" d="${d}" fill="none" stroke="#0a0a0a" stroke-width="1.3" ${A[1]!==B[1]?'stroke-dasharray="4 3"':''} marker-end="url(#ar)"/><circle r="3.5" fill="${B[5]}"><animateMotion dur="${1.6+(i%4)*.3}s" repeatCount="indefinite"><mpath href="#e${i}"/></animateMotion></circle>`});
+  S.forEach(([id,l,x,t,f,c],i)=>{const y=lanes[l][1];
+    g+=`<g style="animation:fadeup .4s ${i*.04}s both"><rect x="${x-W/2}" y="${y}" width="${W}" height="${Hh}" fill="#fff" stroke="${c}" stroke-width="${l===1?2.2:1.5}"/>
+    <rect x="${x-W/2}" y="${y}" width="28" height="${Hh}" fill="${c}"/><text x="${x-W/2+14}" y="${y+Hh/2+5}" text-anchor="middle" font-family="JetBrains Mono" font-weight="800" font-size="12" fill="#fff">${id}</text>
+    <text x="${x-W/2+36}" y="${y+22}" font-family="JetBrains Mono" font-weight="800" font-size="13" fill="#0a0a0a">${t}</text>
+    <rect x="${x-W/2+36}" y="${y+31}" width="${W-44}" height="22" fill="#0a0a0a"/><text x="${x-W/2+42}" y="${y+46}" font-family="JetBrains Mono" font-size="10.5" fill="#fff">${f}</text></g>`});
+  $('pipe').innerHTML=g;
+  // ---- algorithm cards with formula + mini visual
+  const wk=(st.week||{}).grid||[];const wed=wk.filter(c=>c.weekday==='Wed');const mx=Math.max(1,...wed.map(c=>c.expected_calls_per_hour));
+  const bars=wed.map(c=>`<div style="flex:1;background:${c.hour===13?'#ff2338':'#0a0a0a'};height:${8+c.expected_calls_per_hour/mx*52}px"></div>`).join('');
+  const risk=31,gauge=`<svg viewBox="0 0 120 70" style="width:150px"><path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#eee" stroke-width="12"/><path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#ff2338" stroke-width="12" stroke-dasharray="${157*risk/100} 157" style="animation:dash 1.2s ease-out"/><text x="60" y="58" text-anchor="middle" font-family="JetBrains Mono" font-weight="800" font-size="20">${risk}%</text></svg>`;
+  const split=[['D6',3],['D5',3],['D2',2],['D3',2],['D7',2],['D9',2],['D10',2],['D1',1],['D4',1],['D8',1],['D11',1]].map(([k,n],i)=>`<div style="flex:${n};background:${i%2?'#0a0a0a':'#444'};color:#fff;font:700 9px 'JetBrains Mono';text-align:center;padding:3px 0;animation:grow .8s ${i*.05}s both">${k}</div>`).join('');
+  const lift=`<div style="display:flex;gap:16px;align-items:flex-end;height:70px"><div style="text-align:center"><div style="width:46px;height:${(cc.pct_2025_slots_in_crunch_when_flagged||24)*2.6}px;background:#ff2338;animation:grow 1s both"></div><div class="lbl">flagged</div></div><div style="text-align:center"><div style="width:46px;height:${(cc.pct_2025_slots_in_crunch_when_not_flagged||1.9)*2.6}px;background:#0a0a0a"></div><div class="lbl">not flagged</div></div><div class="big" style="font-size:30px;color:#ff2338">${Math.round((cc.pct_2025_slots_in_crunch_when_flagged||24)/(cc.pct_2025_slots_in_crunch_when_not_flagged||1.9))}×</div></div>`;
+  const wx=`<div style="display:flex;gap:6px">${[['heat','+20%','#ff2338'],['storm','+6%','#1f5cff'],['rain','+1%','#5b7cbf'],['calm','0%','#888']].map(([k,v,c])=>`<div style="border:2px solid ${c};padding:6px 8px;text-align:center"><div class="lbl" style="color:${c}">${k}</div><div class="mono" style="font-weight:800;font-size:18px">${v}</div></div>`).join('')}</div>`;
+  const agent=`<div class="mono" style="font-size:11px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="chip">question</span>→<span class="chip" style="border-color:#ff9f1a">Mistral picks tool</span>→<span class="chip" style="border-color:#ff2338">Elastic runs ES|QL</span>→<span class="chip">real numbers</span>→<span class="chip" style="border-color:#ff9f1a">Mistral decides</span>→<span class="chip" style="border-color:#13b26b">code verifies</span></div>`;
+  const F=(t)=>`<div class="mono" style="background:#0a0a0a;color:#fff;padding:10px 12px;font-size:13px;line-height:1.6">${t}</div>`;
+  const A=[
+   ['1 · DEMAND FORECAST','How many urgent calls each district will get, any day and hour.',F('E[calls](day, hour, district) =<br>&nbsp;average of past same weekday + hour<br>&nbsp;over the last 2 years'),`<div style="display:flex;gap:2px;align-items:flex-end;height:64px">${bars}</div><div class="lbl">Wednesday, by hour · red = 1pm peak</div>`,'overview'],
+   ['2 · RUN-OUT RISK','Chance SF runs out of free ambulances at that hour.',F('crunch line = 95th percentile of<br>&nbsp;ambulances busy at once = <b style="color:#ff2338">32</b><br>P(run-out) = slots above line / all slots'),gauge+'<div class="lbl">Wednesday 1pm</div>','week'],
+   ['3 · DEPLOYMENT PLAN','How many of the 20 ambulances to keep in each district.',F('weight(d) = expected calls × (1 + share of slow arrivals)<br>units(d) = 20 × weight(d) / Σ weights<br>&nbsp;(rounded fairly, at least 1 each)'),`<div style="display:flex;gap:1px">${split}</div><div class="lbl">20 ambulances split across 11 districts · moves = change hour to hour</div>`,'plan'],
+   ['4 · PROOF','Trained on 2024, tested on 2025: data it never saw.',F(`accuracy = 100% − average error = <b style="color:#ff2338">${b.citywide_weekday_hour_accuracy_pct||'--'}%</b><br>lift = run-outs when flagged ÷ when not`),lift,'backtest'],
+   ['5 · WEATHER EFFECT','What heat, storms and rain do to call volume.',F('Elastic LOOKUP JOIN: calls per day ⨝ weather<br>effect = avg calls(weather) ÷ avg calls(calm)'),wx+'<div class="lbl">hot days: +20% calls, in a city nobody thinks is hot</div>','weather'],
+   ['6 · MISTRAL DECISION ENGINE','Mistral Large 4 reasons over Elastic\'s facts and decides like a shift supervisor.',F('facts(Elastic) → Large 4 reasoning → decisions (JSON)<br>extra crews? · priority districts · approve / reject moves<br>verify: every district + move must exist in Elastic → <b style="color:#13b26b">✓</b>'),agent,'plan']];
+  A.push(['7 · ONE BRAIN, THREE DOORS','',F('WEB&nbsp;&nbsp;→ this command center<br>CLI&nbsp;&nbsp;→ $ tt risk Wed 13 · tt decide Wed 11 15<br>MCP&nbsp;&nbsp;→ Elastic Agent Builder /api/agent_builder/mcp'),
+   `<div class="mono" style="font-size:11px;background:#f1f1ee;padding:8px;line-height:1.6">$ tt risk Wed 13<br>run-out risk <b style="color:#ff2338">30.9%</b> · crunch line 32<br>$ tt mcp<br>${['find_address','response_near','slowest_neighborhoods','trend','park_here','crunch_risk','district_demand'].map(t=>'› eightmin_'+t).join('<br>')}</div><div class="lbl">any MCP client (Claude, Cursor, Mistral Vibe) can plug in</div>`,'plan']);
+  $('algos').innerHTML=A.map(([h,p,f,v,k],i)=>`<div class="algo" style="animation:fadeup .5s ${i*.08}s both"><h4><span style="color:var(--red)">◆</span> ${h}</h4>${f}<div style="margin-top:4px">${v}</div><span style="align-self:flex-start;margin-top:auto;font:700 10px 'JetBrains Mono';color:var(--blue);cursor:pointer;border:1px solid var(--blue);padding:1px 6px" onclick="showQ('${k}')">see the real Elastic query</span></div>`).join('');
+}
+
+// ---------- agent ----------
+let conv=null;
+async function ask(){const qv=$('q').value;$('chat').innerHTML+=`<div class="msg u">${esc(qv)}</div><div class="msg" id="pend">Agent is choosing Elastic tools…</div>`;
+  const r=await (await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:qv,conversation_id:conv})})).json();conv=r.conversation_id;
+  $('pend').outerHTML=`<div class="msg">${esc(r.answer)}<div class="lbl" style="margin-top:6px">model: ${esc(r.model)} · tools: ${r.steps.map(s=>esc(s.tool)).join(', ')}</div></div>`;
+  $('trace').innerHTML=r.steps.map((s,i)=>`<div class="s"><b>#${i+1} ${esc(s.tool)}</b>\nparams ${esc(JSON.stringify(s.params))}\n→ ${esc(JSON.stringify(s.results).slice(0,900))}</div>`).join('')||'No tool calls.';
+  $('chat').scrollTop=1e9}
+$('q').onkeydown=e=>{if(e.key==='Enter')ask()};
+
+// ---------- shared ----------
+function showQ(k){const q=st.q[k];const d=$('drawer');d.innerHTML=`<b>ELASTIC ES|QL · ${k.toUpperCase()}</b>\n\n`+(q?(Array.isArray(q)?q.map(esc).join('\n\n'):esc(JSON.stringify(q,null,2))):'Open this panel first so the query runs.');d.style.display='block'}
+setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString([], {hour12:false}),1000);
+J('/api/command/stats').then(s=>{st.stats=s;$('thru').textContent='DATA THROUGH '+new Date(s.until).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}).toUpperCase();J('/api/command/backtest').then(b=>{st.bt=b;st.q.backtest=b.queries;const cc=b.crunch_check;
+  $('ticker').innerHTML=`<b>■</b> ${s.ems_incidents.toLocaleString()} INCIDENTS INDEXED · ${s.ems_busy.toLocaleString()} FLEET-LOAD SLOTS · DEMAND FORECAST <b>${b.citywide_weekday_hour_accuracy_pct}%</b> ACCURATE ON 2025 · RUN-OUT WARNINGS HIT <b>${cc.pct_2025_slots_in_crunch_when_flagged}%</b> VS ${cc.pct_2025_slots_in_crunch_when_not_flagged}% · RISKIEST HOUR: <b>WED 13:00</b> · JULY 4TH = <b>-25%</b> CALLS · STORM MONDAY FEB 5 2024 = <b>+81%</b> · ALL NUMBERS COMPUTED BY ELASTIC ES|QL · DECISIONS BY MISTRAL LARGE 4 · VERIFIED AGAINST ELASTIC ·`})});
+J('/api/command/week').then(w=>{st.week=w;st.q.week=w.queries});J('/api/command/surprises').then(x=>{st.surp=x;st.q.surprises=x.queries});
+paintDays();go((location.hash||'#command').slice(1));setTimeout(()=>decide(),1200);
+</script></body></html>

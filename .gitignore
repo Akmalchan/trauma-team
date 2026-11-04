@@ -1,0 +1,7 @@
+.env
+data/
+*.log
+*_backup*.html
+__pycache__/
+.DS_Store
+PITCH.md

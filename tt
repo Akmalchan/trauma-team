@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""tt — Trauma Team command line.
+
+  tt risk Wed 13            run-out risk for a weekday + hour
+  tt plan Wed 11 15         ambulance plan + moves for a window
+  tt decide Wed 11 15       Mistral Large 4 decisions, verified against Elastic
+  tt day 2024-10-01         replay a real day
+  tt ask "question"         ask the Agent Builder agent (Mistral brain, Elastic tools)
+  tt mcp                    list the MCP tools Elastic exposes for any MCP client
+"""
+import json
+import os
+import sys
+import urllib.request
+
+API = os.environ.get("TT_API", "http://localhost:8088")
+R, B, D, X = "\033[91m", "\033[1m", "\033[2m", "\033[0m"
+
+
+def call(path, body=None):
+    req = urllib.request.Request(API + path, data=json.dumps(body).encode() if body else None,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        return json.load(r)
+
+
+def risk(day, hour):
+    o = call(f"/api/command/overview?weekday={day}&hour={hour}")
+    c = o["crunch"]
+    print(f"{B}TRAUMA TEAM · {day} {int(hour):02d}:00{X}")
+    print(f"run-out risk  {R}{B}{c['crunch_risk_pct']}%{X}   typical busy {c['typical_busy']} / crunch line {c['threshold_busy_ambulances']}")
+    print(f"expected urgent calls/hr  {o['citywide_expected_calls_per_hour']}")
+    for d in sorted(o["districts"], key=lambda d: -d["worst_1_in_10_min"])[:5]:
+        print(f"  D{d['district']:<3}{d['name'][5:][:34]:<36}worst 1-in-10 {R if d['worst_1_in_10_min'] >= 16 else ''}{d['worst_1_in_10_min']}m{X}  units {d['recommended_ambulances']}")
+
+
+def plan(day, a, b):
+    p = call(f"/api/command/plan?weekday={day}&hour_from={a}&hour_to={b}&fleet=20")
+    print(f"{B}PLAN · {day} {int(a):02d}:00–{int(b):02d}:59 · 20 ambulances{X}")
+    for m in p["moves"]:
+        print(f"  {m['at_hour']:02d}:00  move {m['n']}  D{m['from_district']} → D{m['to_district']}  {D}{m['to_name']}{X}")
+
+
+def decide(day, a, b):
+    print(f"{D}Elastic facts → Mistral Large 4 reasoning…{X}")
+    r = call("/api/command/decide", {"weekday": day, "hour_from": int(a), "hour_to": int(b), "fleet": 20})
+    d, c = r["decision"], r["decision"].get("call_in_extra_crews", {})
+    print(f"{B}{d.get('summary', '')}{X}")
+    if c.get("decision"):
+        print(f"{R}{B}CALL IN {c['count']} CREWS {c['from_hour']:02d}:00–{c['to_hour']:02d}:00{X}  {D}{c['because']}{X}")
+    for m in d.get("moves", []):
+        tag = "\033[92mAPPROVE" if m["decision"] == "approve" else R + "REJECT "
+        print(f"  {tag}{X} {m['at_hour']:02d}:00 D{m['from_district']}→D{m['to_district']}  {D}{m['because']}{X}")
+    ok = sum(v["ok"] for v in r["verification"])
+    print(f"verified against Elastic: {ok}/{len(r['verification'])}  · {r['seconds']}s")
+
+
+def day(date):
+    h = call(f"/api/command/history?date={date}")
+    w = h.get("weather") or {}
+    print(f"{B}{date}{X}  urgent calls {B}{h['urgent_total']}{X} (normal 283)  weather {w.get('weather_class')}  "
+          f"hours above crunch {R}{sum(1 for x in h['busy'] if x['busy'] >= 32)}{X}")
+
+
+def ask(q):
+    r = call("/api/ask", {"question": q})
+    print(r["answer"])
+    print(f"{D}tools: {', '.join(s['tool'] for s in r['steps'])} · model {r['model']}{X}")
+
+
+def mcp():
+    env = {}
+    for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")):
+        k, _, v = line.strip().partition("=")
+        env[k] = v
+    kb = env["ES_URL"].replace(".es.", ".kb.") + "/api/agent_builder/mcp"
+    req = urllib.request.Request(kb, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}).encode(),
+                                 headers={"Authorization": "ApiKey " + env["ES_API_KEY"], "Content-Type": "application/json",
+                                          "Accept": "application/json, text/event-stream"})
+    t = urllib.request.urlopen(req, timeout=60).read().decode()
+    tools = json.loads(t[t.index("{"):])["result"]["tools"]
+    print(f"{B}MCP endpoint{X} {kb.split('//')[1].split('.')[0]}…/api/agent_builder/mcp")
+    for x in tools:
+        if x["name"].startswith("eightmin"):
+            print(f"  {x['name']:<32}{D}{x['description'][:70]}{X}")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    cmds = {"risk": risk, "plan": plan, "decide": decide, "day": day, "ask": lambda *q: ask(" ".join(q)), "mcp": mcp}
+    if not a or a[0] not in cmds:
+        print(__doc__)
+    else:
+        cmds[a[0]](*a[1:])
