@@ -1,4 +1,4 @@
-# 8 Minutes: Command — API (http://localhost:8088)
+# Trauma Team: Command — API (http://localhost:8088)
 
 Every number comes from Elasticsearch ES|QL. Every response has `queries` (the ES|QL used) for the demo.
 Indexes: `ems_incidents` (1.29M incidents 2019–2026, one doc per call), `ems_busy` (134,577 fifteen-minute

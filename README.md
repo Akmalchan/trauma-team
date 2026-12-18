@@ -7,7 +7,7 @@
 ## What it does
 - **Command board** — SF supervisor districts colored by worst-1-in-10 ambulance wait, emergency rooms, ambulances to keep per district, hour-by-hour move orders.
 - **Forecast** — day / week / month views of expected urgent calls and run-out risk; weather effect (heat days +20% calls); "days the city prepares for vs days that broke the system".
-- **Mistral decision engine** — Mistral Large 4 reasons over Elastic's numbers (extra crews, priority districts, approve/reject moves); every decision is verified against Elastic.
+- **Mistral decision engine** — Mistral Large 4 reasons over Elastic's numbers (extra crews, priority districts, approve/reject moves); the district IDs and moves in every decision are checked against Elastic's facts, and mismatches are flagged.
 - **History** — replay any real day hour by hour.
 - **Agent** — Elastic Agent Builder agent (Mistral brain) with 7 read-only ES|QL tools; also exposed over MCP.
 - **Field** — wait time near an address + hands-only CPR voice coach (Mistral Large 4 translation + Voxtral TTS).
@@ -26,13 +26,18 @@
 
 ## Run
 ```bash
-# .env: ES_URL, ES_API_KEY, MISTRAL_API_KEY
+pip install -r requirements.txt
+set -a; source .env; set +a   # ES_URL, ES_API_KEY, MISTRAL_API_KEY
+# put DataSF Fire/EMS dispatch (nuek-vuh3) CSV exports in data/ as calls_<year>.csv
+# needs an Elastic inference endpoint named mistral-small-chat (the agent's model)
 python ingest.py && python ingest_units.py && python ingest_weather.py && python agent_setup.py
 uvicorn server:app --port 8088   # open http://localhost:8088/trauma
+pytest -q                        # offline unit tests, no keys needed
 ```
 
 ## Honest limits
 - Run-out = 32+ ambulances busy at once (busiest 5% since 2023); actual shift size isn't public.
-- Data refreshes daily from DataSF; not a live CAD feed.
+- Loaded from DataSF CSV exports (DataSF updates daily); not a live CAD feed.
+- Day bucketing uses a fixed UTC−8 offset, so it is off by one hour during daylight saving time.
 - Extreme storms are under-predicted (Dec 14 2024: 297 predicted vs 469 actual).
 - Response time ≠ survival; this measures the system, never the crews.

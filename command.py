@@ -1,4 +1,4 @@
-"""8 Minutes: Command — EMS supervisor routes. Elastic computes every number; Mistral only writes and speaks."""
+"""Trauma Team: Command — EMS supervisor routes. Elastic computes every number; Mistral only writes and speaks."""
 import json
 import os
 

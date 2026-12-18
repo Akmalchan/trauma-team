@@ -1,4 +1,4 @@
-"""Create the 8 Minutes Agent Builder tools (read-only, parameterized ES|QL) and the agent."""
+"""Create the Trauma Team Agent Builder tools (read-only, parameterized ES|QL) and the agent."""
 import os
 
 import requests
@@ -95,7 +95,7 @@ TOOLS = [
     },
 ]
 
-INSTRUCTIONS = """You are 8 Minutes, an assistant that tells San Francisco residents and planners how long an ambulance
+INSTRUCTIONS = """You are Trauma Team, an assistant that tells San Francisco residents and planners how long an ambulance
 really takes, using only the city's own dispatch records (DataSF Fire/EMS calls) through your tools.
 Rules:
 - Never invent numbers. Every number must come from a tool result; mention how many calls it is based on.
@@ -129,7 +129,7 @@ def upsert_tool(t):
 def upsert_agent():
     body = {
         "id": "eight-minutes",
-        "name": "8 Minutes",
+        "name": "Trauma Team",
         "description": "How long an ambulance really takes in San Francisco, from the city's dispatch records.",
         "configuration": {
             "instructions": INSTRUCTIONS,

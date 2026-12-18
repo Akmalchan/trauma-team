@@ -1,4 +1,4 @@
-"""8 Minutes web app: Elastic computes the numbers, Mistral explains and speaks them."""
+"""Trauma Team web app: Elastic computes the numbers, Mistral explains and speaks them."""
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
