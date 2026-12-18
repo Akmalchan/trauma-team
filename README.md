@@ -2,7 +2,7 @@
 
 **Predicts when and where San Francisco will need ambulances, and tells the EMS supervisor where to put them before the calls come in.**
 
-Built in ~2 hours at the Elastic × Mistral "Make SF Better" hack night (Nov 3, 2026, Elastic SF office).
+🏆 **Top 5 of ~470 registered** at the Elastic × Mistral "Make SF Better" hack night (Nov 3, 2026, Elastic SF office). Built in ~2 hours.
 
 ## What it does
 - **Command board** — SF supervisor districts colored by worst-1-in-10 ambulance wait, emergency rooms, ambulances to keep per district, hour-by-hour move orders.
